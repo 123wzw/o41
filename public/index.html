@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EEG 脑电信号监测系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🧠 EEG 脑电信号监测系统</h1>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">连接中...</span>
+            </div>
+        </header>
+
+        <div class="metrics-panel">
+            <div class="metric-card attention-card">
+                <div class="metric-value" id="attentionValue">--</div>
+                <div class="metric-label">注意力指数</div>
+                <div class="metric-trend" id="attentionTrend">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="band-power">
+                    <div class="band-item">
+                        <span class="band-color delta"></span>
+                        <span class="band-label">Delta</span>
+                        <span class="band-value" id="deltaValue">0</span>
+                    </div>
+                    <div class="band-item">
+                        <span class="band-color theta"></span>
+                        <span class="band-label">Theta</span>
+                        <span class="band-value" id="thetaValue">0</span>
+                    </div>
+                    <div class="band-item">
+                        <span class="band-color alpha"></span>
+                        <span class="band-label">Alpha</span>
+                        <span class="band-value" id="alphaValue">0</span>
+                    </div>
+                    <div class="band-item">
+                        <span class="band-color beta"></span>
+                        <span class="band-label">Beta</span>
+                        <span class="band-value" id="betaValue">0</span>
+                    </div>
+                    <div class="band-item">
+                        <span class="band-color gamma"></span>
+                        <span class="band-label">Gamma</span>
+                        <span class="band-value" id="gammaValue">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h2>频谱图</h2>
+                    <span class="chart-subtitle">频率 - 功率谱</span>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="spectrumChart"></canvas>
+                </div>
+                <div class="chart-legend">
+                    <div class="legend-item">
+                        <span class="legend-color delta-bg delta"></span>
+                        <span>Delta (0.5-4Hz)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color theta-bg theta"></span>
+                        <span>Theta (4-8Hz)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color alpha-bg alpha"></span>
+                        <span>Alpha (8-13Hz)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color beta-bg beta"></span>
+                        <span>Beta (13-30Hz)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color gamma-bg gamma"></span>
+                        <span>Gamma (30-50Hz)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h2>注意力指数实时变化</h2>
+                    <div class="chart-controls">
+                        <button id="annotationModeBtn" class="control-btn">
+                            <span>🏷️</span> 标注模式
+                        </button>
+                        <button id="trainBtn" class="control-btn secondary">
+                            <span>🤖</span> 训练模型
+                        </button>
+                    </div>
+                </div>
+                <div class="chart-wrapper annotation-enabled" id="attentionChartWrapper">
+                    <canvas id="attentionChart"></canvas>
+                    <div id="selectionOverlay" class="selection-overlay"></div>
+                </div>
+                <div class="attention-scale">
+                    <div class="scale-label">低注意力</div>
+                    <div class="scale-bar">
+                        <div class="scale-fill" id="attentionScaleFill"></div>
+                    </div>
+                    <div class="scale-label">高注意力</div>
+                </div>
+                <div id="annotationHint" class="annotation-hint hidden">
+                    💡 在图表上拖拽鼠标选择时间段，然后选择标签
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-card full-width">
+                <div class="chart-header">
+                    <h2>原始脑电信号</h2>
+                    <span class="chart-subtitle">实时波形</span>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="signalChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-card full-width">
+                <div class="chart-header">
+                    <h2>🏷️ 标注历史记录</h2>
+                    <div class="annotation-stats" id="annotationStats">
+                        <span class="stat-badge focus-badge">专注: 0</span>
+                        <span class="stat-badge distracted-badge">分心: 0</span>
+                    </div>
+                </div>
+                <div class="annotation-list" id="annotationList">
+                    <div class="empty-state">暂无标注数据</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="annotationModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加标注</h3>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="selection-info">
+                    <div class="info-row">
+                        <span class="info-label">选择时间段:</span>
+                        <span class="info-value" id="selectionTimeRange">--</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">数据点数量:</span>
+                        <span class="info-value" id="selectionSampleCount">--</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">平均注意力:</span>
+                        <span class="info-value" id="selectionAvgAttention">--</span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>选择标签</label>
+                    <div class="label-options">
+                        <button class="label-btn focus" data-label="focus">
+                            <span class="label-icon">🎯</span>
+                            专注
+                        </button>
+                        <button class="label-btn distracted" data-label="distracted">
+                            <span class="label-icon">💭</span>
+                            分心
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="annotationNote">备注 (可选)</label>
+                    <textarea id="annotationNote" placeholder="输入备注信息..." rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn cancel" id="cancelAnnotation">取消</button>
+                <button class="modal-btn confirm" id="saveAnnotation" disabled>保存标注</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="trainModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>模型训练</h3>
+                <button class="modal-close" id="trainModalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="model-info">
+                    <div class="info-row">
+                        <span class="info-label">当前版本:</span>
+                        <span class="info-value" id="modelVersion">--</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">训练样本:</span>
+                        <span class="info-value" id="modelSampleCount">--</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">上次准确率:</span>
+                        <span class="info-value" id="modelAccuracy">--</span>
+                    </div>
+                </div>
+                <div class="training-notice">
+                    ⚠️ 训练需要至少2个标注样本（每个类别至少1个）
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn cancel" id="cancelTraining">关闭</button>
+                <button class="modal-btn confirm" id="startTraining">开始训练</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
